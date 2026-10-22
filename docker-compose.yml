@@ -1,0 +1,82 @@
+# ระบบทดสอบบน IP ภายใน: nginx (พอร์ต 80) → All-ONE-APP (login กลาง) + URMS
+# ใช้คู่กับโฟลเดอร์ ../risk (branch cutover-urms) และ ../urms
+name: allone-test
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_DB: ${PG_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backup:/backup:ro
+      - ../urms/prisma/split:/split:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DB}"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  portal: # All-ONE-APP — login กลาง
+    build: { context: ../risk, dockerfile: dockerfile }
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_HRMS: postgresql://${PG_USER}:${PG_PASSWORD}@postgres:5432/${PG_DB}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      APP_URL: http://${HOST_IP}/All-ONE-APP
+      HOSPITAL_URL: http://${HOST_IP}
+      NEXT_PUBLIC_BASE_URL: http://${HOST_IP}/All-ONE-APP/
+      LOGOUT_URL: http://${HOST_IP}/All-ONE-APP/sign-in
+      MOPH_CLIENT_ID: ${MOPH_CLIENT_ID}
+      MOPH_CLIENT_SECRET: ${MOPH_CLIENT_SECRET}
+      MOPH_PROVIDER_CLIENT_ID: ${MOPH_PROVIDER_CLIENT_ID}
+      MOPH_PROVIDER_CLIENT_SECRET: ${MOPH_PROVIDER_CLIENT_SECRET}
+      MOPH_REDIRECT_URI: http://${HOST_IP}/All-ONE-APP/moph/callback
+      SSO_PRIVATE_KEY: ${SSO_PRIVATE_KEY}
+      SSO_KEY_ID: aoa-1
+      SSO_AUDIENCES: URMS
+      SSO_ALLOWED_PREFIXES: /All-ONE-APP,/URMS
+      SSO_APP_KEYS: URMS:${URMS_API_KEY}
+
+  urms: # URMS — ไม่มี login ของตัวเอง
+    build: { context: ../urms, dockerfile: dockerfile }
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      portal: { condition: service_started }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_HRMS: postgresql://${PG_USER}:${PG_PASSWORD}@postgres:5432/${PG_DB}
+      AUTH_URL: http://portal:3002/All-ONE-APP          # เซิร์ฟเวอร์ URMS คุยกับ login กลางภายใน docker
+      AUTH_PUBLIC_URL: http://${HOST_IP}/All-ONE-APP    # เบราว์เซอร์ถูกพาไปที่นี่
+      APP_CODE: URMS
+      URMS_REQUIRE_ROLE: "false"
+      PORTAL_API_KEY: ${URMS_API_KEY}
+      UPLOAD_DIR: /data/uploads
+      UPLOAD_URL_PREFIX: /URMS/uploads/
+    volumes:
+      - urms-uploads:/data/uploads
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [portal, urms]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  pgdata:
+  urms-uploads:

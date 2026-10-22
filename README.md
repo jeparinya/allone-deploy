@@ -1,0 +1,73 @@
+# ติดตั้งทดสอบบน IP ภายใน (All-ONE-APP + URMS)
+
+ทั้งชุดรันด้วย Docker: **nginx** (พอร์ต 80) → **All-ONE-APP** (login กลาง) + **URMS** + Redis + PostgreSQL (สำเนาจากฐานจริง)
+
+```
+http://<IP>/              → พาไป /All-ONE-APP
+http://<IP>/All-ONE-APP   → login กลาง / หน้ารวมระบบ
+http://<IP>/URMS          → ระบบความเสี่ยง (login ผ่าน All-ONE-APP)
+```
+
+## ก่อนเริ่ม (สำคัญ)
+
+1. **ลงทะเบียน Redirect URI กับ MOPH / Provider ID**: `http://<IP>/All-ONE-APP/moph/callback`
+   ถ้ายังไม่ได้ลงทะเบียน หน้า Provider ID จะไม่ยอมพากลับ และ login ไม่ผ่าน
+2. เครื่องทดสอบต้องมี Docker + docker compose, git และ openssl
+3. วางโฟลเดอร์ทั้ง 3 ไว้ข้างกัน:
+   ```
+   risk/            ← git checkout cutover-urms
+   urms/
+   allone-deploy/   ← โฟลเดอร์นี้
+   ```
+
+## ขั้นตอน
+
+```bash
+cd allone-deploy
+
+# 1) ตั้งค่า: แก้ HOST_IP ใน .env (ดู IP ด้วย: hostname -I)
+#    ค่า MOPH_* เติมจาก risk/.env ไว้ให้แล้ว
+nano .env
+
+# 2) สร้างกุญแจ/รหัสลับ (SSO_PRIVATE_KEY, URMS_API_KEY, JWT_SECRET, PG_PASSWORD)
+./scripts/gen-secrets.sh
+
+# 3) สำรองฐานจริง แล้ววางไว้ใน backup/  (รันที่เครื่องฐานข้อมูลจริง)
+#    pg_dump -Fc -h <ip-ฐานจริง> -U <user> -d hrms_risk_db -f hrms.dump
+cp /path/to/hrms.dump backup/hrms.dump
+
+# 4) นำสำเนามาใส่ แล้วแยกตาราง URMS ไป schema "urms"
+./scripts/restore-and-split.sh backup/hrms.dump
+
+# 5) build + เปิดทั้งระบบ (ครั้งแรก build นานหลายนาที)
+docker compose up -d --build
+docker compose ps
+```
+
+## ทดสอบ
+
+| ทดสอบ | สิ่งที่ควรเห็น |
+| --- | --- |
+| เปิด `http://<IP>/URMS` | ถูกพาไปหน้าเข้าสู่ระบบ มีกล่อง “จะพากลับไปที่ URMS” |
+| login ด้วย Provider ID | กลับมาที่หน้าแรก URMS (`/URMS/v2`) เอง |
+| เปิด `http://<IP>/All-ONE-APP/.well-known/jwks.json` | เห็น public key 1 ตัว (kid `aoa-1`) |
+| รายงานความเสี่ยง + แนบรูป | ได้รหัสเรื่อง รูปเปิดได้ |
+| เปิด URL รูปในหน้าต่าง Incognito | ได้ 401 (ไม่เห็นรูป) |
+| รอ 10 นาทีแล้วกดเมนูต่อ | ใช้งานต่อได้ ไม่ต้อง login ใหม่ (ต่ออายุเงียบ ๆ) |
+| ออกจากระบบใน URMS แล้วเปิด All-ONE-APP | ต้อง login ใหม่ (ออกทุกระบบ) |
+
+## คำสั่งที่ใช้บ่อย
+
+```bash
+docker compose logs -f portal urms      # ดู log
+docker compose restart urms              # รีสตาร์ต
+docker compose down                      # หยุด (ข้อมูลยังอยู่)
+docker compose down -v                   # ลบทิ้งหมดรวมฐานข้อมูลทดสอบ แล้วเริ่มใหม่ที่ข้อ 4
+```
+
+## หมายเหตุ
+
+- ใช้ HTTP ธรรมดา (ทดสอบในวง LAN) — ระบบจริงต้องเปิด HTTPS ที่ nginx
+- ฐานข้อมูลในเครื่องทดสอบเป็น **สำเนา** แยกจากฐานจริง ทดสอบสคริปต์แยกตารางได้ปลอดภัย
+- ไฟล์แนบเก่า (`risk/public/uploads`, `risk/storage/uploads`) ถ้าต้องการให้เปิดได้ ให้คัดลอกเข้า volume:
+  `docker compose cp ../risk/public/uploads/. urms:/data/uploads/`
