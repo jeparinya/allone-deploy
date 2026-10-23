@@ -2,6 +2,9 @@
 
 ทั้งชุดรันด้วย Docker: **nginx** (พอร์ต 80) → **All-ONE-APP** (login กลาง) + **URMS** + Redis + PostgreSQL (สำเนาจากฐานจริง)
 
+ฐานข้อมูลแยกกัน 2 ฐานใน PostgreSQL ตัวเดียว: `PG_DB` (All-ONE-APP) และ `URMS_DB` (URMS)
+ทั้งสองระบบรัน `prisma migrate deploy` เองทุกครั้งที่ container เริ่ม
+
 ```
 http://<IP>/              → พาไป /All-ONE-APP
 http://<IP>/All-ONE-APP   → login กลาง / หน้ารวมระบบ
@@ -36,12 +39,14 @@ nano .env
 #    pg_dump -Fc -h <ip-ฐานจริง> -U <user> -d hrms_risk_db -f hrms.dump
 cp /path/to/hrms.dump backup/hrms.dump
 
-# 4) นำสำเนามาใส่ แล้วแยกตาราง URMS ไป schema "urms"
+# 4) นำสำเนามาใส่ แยกข้อมูล URMS ไปฐาน URMS_DB แล้ว build + เปิดทั้งระบบ
+#    (ครั้งแรก build นานหลายนาที)
 ./scripts/restore-and-split.sh backup/hrms.dump
-
-# 5) build + เปิดทั้งระบบ (ครั้งแรก build นานหลายนาที)
-docker compose up -d --build
 docker compose ps
+
+# ไม่มีสำเนาฐานจริง? เริ่มจากฐานว่างได้เลย:
+#   docker compose up -d --build
+#   แล้วใส่ข้อมูลตั้งต้น: docker compose exec urms npx tsx prisma/seed.ts --confirm
 ```
 
 ## ทดสอบ

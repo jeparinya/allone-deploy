@@ -1,5 +1,6 @@
 # ระบบทดสอบบน IP ภายใน: nginx (พอร์ต 80) → All-ONE-APP (login กลาง) + URMS
 # ใช้คู่กับโฟลเดอร์ ../risk (branch cutover-urms) และ ../urms
+# ฐานข้อมูลแยกกัน: ${PG_DB} = All-ONE-APP, ${URMS_DB} = URMS (อยู่ใน postgres ตัวเดียวกัน)
 name: allone-test
 
 services:
@@ -10,7 +11,9 @@ services:
       POSTGRES_USER: ${PG_USER}
       POSTGRES_PASSWORD: ${PG_PASSWORD}
       POSTGRES_DB: ${PG_DB}
+      URMS_DB: ${URMS_DB:-urms_db}
     volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
       - ./backup:/backup:ro
       - ../urms/prisma/split:/split:ro
@@ -26,6 +29,7 @@ services:
   portal: # All-ONE-APP — login กลาง
     build: { context: ../risk, dockerfile: dockerfile }
     restart: unless-stopped
+    command: sh -c "npx prisma migrate deploy && npm start"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
@@ -52,12 +56,13 @@ services:
   urms: # URMS — ไม่มี login ของตัวเอง
     build: { context: ../urms, dockerfile: dockerfile }
     restart: unless-stopped
+    command: sh -c "npx prisma migrate deploy && npm start"
     depends_on:
       postgres: { condition: service_healthy }
       portal: { condition: service_started }
     environment:
       NODE_ENV: production
-      DATABASE_URL_HRMS: postgresql://${PG_USER}:${PG_PASSWORD}@postgres:5432/${PG_DB}
+      DATABASE_URL_HRMS: postgresql://${PG_USER}:${PG_PASSWORD}@postgres:5432/${URMS_DB:-urms_db}
       AUTH_URL: http://portal:3002/All-ONE-APP          # เซิร์ฟเวอร์ URMS คุยกับ login กลางภายใน docker
       AUTH_PUBLIC_URL: http://${HOST_IP}/All-ONE-APP    # เบราว์เซอร์ถูกพาไปที่นี่
       APP_CODE: URMS
