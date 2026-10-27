@@ -38,15 +38,15 @@ services:
       DATABASE_URL_HRMS: postgresql://${PG_USER}:${PG_PASSWORD}@postgres:5432/${PG_DB}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
-      APP_URL: http://${HOST_IP}/All-ONE-APP
-      HOSPITAL_URL: http://${HOST_IP}
-      NEXT_PUBLIC_BASE_URL: http://${HOST_IP}/All-ONE-APP/
-      LOGOUT_URL: http://${HOST_IP}/All-ONE-APP/sign-in
+      APP_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}/All-ONE-APP
+      HOSPITAL_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      NEXT_PUBLIC_BASE_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}/All-ONE-APP/
+      LOGOUT_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}/All-ONE-APP/sign-in
       MOPH_CLIENT_ID: ${MOPH_CLIENT_ID}
       MOPH_CLIENT_SECRET: ${MOPH_CLIENT_SECRET}
       MOPH_PROVIDER_CLIENT_ID: ${MOPH_PROVIDER_CLIENT_ID}
       MOPH_PROVIDER_CLIENT_SECRET: ${MOPH_PROVIDER_CLIENT_SECRET}
-      MOPH_REDIRECT_URI: http://${HOST_IP}/All-ONE-APP/moph/callback
+      MOPH_REDIRECT_URI: ${PUBLIC_URL:?set PUBLIC_URL in .env}/All-ONE-APP/moph/callback
       SSO_PRIVATE_KEY: ${SSO_PRIVATE_KEY}
       SSO_KEY_ID: aoa-1
       SSO_AUDIENCES: URMS
@@ -64,9 +64,9 @@ services:
       NODE_ENV: production
       DATABASE_URL_HRMS: postgresql://${PG_USER}:${PG_PASSWORD}@postgres:5432/${URMS_DB:-urms_db}
       AUTH_URL: http://portal:3002/All-ONE-APP          # เซิร์ฟเวอร์ URMS คุยกับ login กลางภายใน docker
-      AUTH_PUBLIC_URL: http://${HOST_IP}/All-ONE-APP    # เบราว์เซอร์ถูกพาไปที่นี่
+      AUTH_PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}/All-ONE-APP    # เบราว์เซอร์ถูกพาไปที่นี่
       APP_CODE: URMS
-      URMS_REQUIRE_ROLE: "false"
+      URMS_REQUIRE_ROLE: ${URMS_REQUIRE_ROLE:-false}
       PORTAL_API_KEY: ${URMS_API_KEY}
       UPLOAD_DIR: /data/uploads
       UPLOAD_URL_PREFIX: /URMS/uploads/

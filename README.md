@@ -28,7 +28,7 @@ http://<IP>/URMS          → ระบบความเสี่ยง (login 
 ```bash
 cd allone-deploy
 
-# 1) ตั้งค่า: แก้ HOST_IP ใน .env (ดู IP ด้วย: hostname -I)
+# 1) ตั้งค่า: แก้ PUBLIC_URL (เช่น http://192.168.1.10) ใน .env (ดู IP ด้วย: hostname -I)
 #    ค่า MOPH_* เติมจาก risk/.env ไว้ให้แล้ว
 nano .env
 
@@ -69,6 +69,22 @@ docker compose restart urms              # รีสตาร์ต
 docker compose down                      # หยุด (ข้อมูลยังอยู่)
 docker compose down -v                   # ลบทิ้งหมดรวมฐานข้อมูลทดสอบ แล้วเริ่มใหม่ที่ข้อ 4
 ```
+
+## Production (HTTPS)
+
+ใช้ไฟล์ซ้อน `docker-compose.prod.yml` (HTTPS ที่ nginx, จำกัดขนาด log, Let's Encrypt แบบเลือกได้)
+ตั้ง `PUBLIC_URL="https://<ชื่อเครื่อง>"` ใน .env แล้วเลือก certificate หนึ่งแบบ:
+
+```bash
+# ก) cert ภายใน รพ.: วางไฟล์ nginx/certs/fullchain.pem + privkey.pem  (หรือสร้าง self-signed)
+./scripts/self-signed-cert.sh risk.uttaradit.local 10.0.0.10
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+# ข) Let's Encrypt (โดเมนจริง + พอร์ต 80 เปิดจากอินเทอร์เน็ต): ตั้ง LE_DOMAIN, LE_EMAIL ใน .env
+./scripts/letsencrypt-init.sh
+```
+
+ขั้นตอนเต็ม (เตรียมเครื่อง Ubuntu, firewall, สำรองข้อมูลนอกเครื่อง, อัปเดต, checklist) ดูในคู่มือติดตั้ง Production
 
 ## สำรองและกู้ข้อมูล
 

@@ -3,3 +3,6 @@
 backup/*
 !backup/.keep
 /backups/
+nginx/certs/*.pem
+/letsencrypt/
+/certbot-www/
