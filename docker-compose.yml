@@ -73,6 +73,25 @@ services:
     volumes:
       - urms-uploads:/data/uploads
 
+  backup: # สำรองฐานข้อมูลทั้งสอง + ไฟล์แนบ ทุกวัน → ./backups (ดู scripts/backup-loop.sh)
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ["sh", "/scripts/backup-loop.sh"]
+    environment:
+      TZ: Asia/Bangkok
+      PG_USER: ${PG_USER}
+      PG_PASSWORD: ${PG_PASSWORD}
+      PG_DB: ${PG_DB}
+      URMS_DB: ${URMS_DB:-urms_db}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./scripts/backup-loop.sh:/scripts/backup-loop.sh:ro
+      - ./backups:/backups
+      - urms-uploads:/data/uploads
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped

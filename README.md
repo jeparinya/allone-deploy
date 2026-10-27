@@ -70,6 +70,20 @@ docker compose down                      # หยุด (ข้อมูลย�
 docker compose down -v                   # ลบทิ้งหมดรวมฐานข้อมูลทดสอบ แล้วเริ่มใหม่ที่ข้อ 4
 ```
 
+## สำรองและกู้ข้อมูล
+
+service `backup` สำรองทุกวันเวลา `BACKUP_HOUR` (ค่าเริ่มต้น 02:00 เวลาไทย) ไว้ที่ `./backups/<วันที่_เวลา>/`
+ประกอบด้วย `<PG_DB>.dump`, `<URMS_DB>.dump` และ `urms-uploads.tar.gz` เก็บย้อนหลัง `BACKUP_KEEP_DAYS` วัน (ค่าเริ่มต้น 14)
+
+```bash
+docker compose run --rm backup now                       # สำรองทันที
+docker compose logs backup                               # ดูผลการสำรอง
+./scripts/restore-backup.sh backups/2026-10-27_0200      # กู้ข้อมูล (เขียนทับของเดิม)
+```
+
+ควรคัดลอกโฟลเดอร์ `backups/` ไปเก็บอีกเครื่องหรือ NAS เป็นประจำ (สำรองไว้เครื่องเดียวกันไม่พอถ้าดิสก์เสีย)
+ทดสอบกู้ข้อมูลจริงอย่างน้อยเดือนละครั้ง
+
 ## หมายเหตุ
 
 - ใช้ HTTP ธรรมดา (ทดสอบในวง LAN) — ระบบจริงต้องเปิด HTTPS ที่ nginx
