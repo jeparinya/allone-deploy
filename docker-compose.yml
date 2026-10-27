@@ -69,6 +69,8 @@ services:
       URMS_REQUIRE_ROLE: ${URMS_REQUIRE_ROLE:-false}
       PORTAL_API_KEY: ${URMS_API_KEY}
       UPLOAD_DIR: /data/uploads
+      DRUG_API_URL: ${DRUG_API_URL:-}                   # API รายการยาของ รพ. (ว่าง = ค้นยาไม่ได้ แต่พิมพ์ชื่อยาเองได้)
+      DRUG_API_KEY: ${DRUG_API_KEY:-}
       UPLOAD_URL_PREFIX: /URMS/uploads/
     volumes:
       - urms-uploads:/data/uploads
