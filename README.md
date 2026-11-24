@@ -33,7 +33,7 @@ cd allone-deploy
 nano .env
 
 # 2) สร้างกุญแจ/รหัสลับ (SSO_PRIVATE_KEY, URMS_API_KEY, JWT_SECRET, PG_PASSWORD)
-./scripts/gen-secrets.sh
+./scripts/gen-secrets.sh          # Windows: node scripts/gen-secrets.mjs
 
 # 3) สำรองฐานจริง แล้ววางไว้ใน backup/  (รันที่เครื่องฐานข้อมูลจริง)
 #    pg_dump -Fc -h <ip-ฐานจริง> -U <user> -d hrms_risk_db -f hrms.dump
